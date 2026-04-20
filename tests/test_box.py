@@ -120,6 +120,47 @@ class BoxTests(unittest.TestCase):
         self.assertEqual(len(smhd_data), 16),
         self.assertEqual(smhd_data, b'\x00\x00\x00\x10smhd\x00\x00\x00\x00\x00\x00\x00\x00')
 
+    def test_elst_v0_parse(self):
+        in_bytes = bytes.fromhex(
+            '00000028656c7374'                    # size=40, 'elst'
+            '00000000'                            # version+flags
+            '00000002'                            # entry_count=2
+            '000000e0' 'ffffffff' '00010000'      # entry[0]: dur=224, media_time=-1, rate=1
+            '00000000' '00000000' '00010000'      # entry[1]: dur=0, media_time=0, rate=1
+        )
+        self.assertEqual(
+            Box.parse(in_bytes),
+            Container(offset=0)
+            (type=b"elst")(version=0)(flags=0)
+            (entries=[
+                Container(segment_duration=224)(media_time=-1)(media_rate_integer=1)(media_rate_fraction=0),
+                Container(segment_duration=0)(media_time=0)(media_rate_integer=1)(media_rate_fraction=0),
+            ])
+            (end=len(in_bytes))
+        )
+
+    def test_elst_v0_build(self):
+        elst_data = Box.build(dict(
+            type=b"elst",
+            entries=[dict(segment_duration=1000, media_time=100)]))
+        self.assertEqual(len(elst_data), 28)
+        self.assertEqual(
+            elst_data,
+            b'\x00\x00\x00\x1celst\x00\x00\x00\x00\x00\x00\x00\x01\x00\x00\x03\xe8\x00\x00\x00\x64\x00\x01\x00\x00')
+
+    def test_elst_v1_parse(self):
+        in_bytes = (b'\x00\x00\x00$elst\x01\x00\x00\x00\x00\x00\x00\x01'
+                    b'\x00\x00\x00\x00\x00\x00\x03\xe8'
+                    b'\x00\x00\x00\x00\x00\x00\x00\x64'
+                    b'\x00\x01\x00\x00')
+        self.assertEqual(
+            Box.parse(in_bytes),
+            Container(offset=0)
+            (type=b"elst")(version=1)(flags=0)
+            (entries=[Container(segment_duration=1000)(media_time=100)(media_rate_integer=1)(media_rate_fraction=0)])
+            (end=len(in_bytes))
+        )
+
     def test_stsd_parse(self):
         tx3g_data = b'\x00\x00\x00\x00\x01\xFF\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x01\x00\x12\xFF\xFF\xFF\xFF\x00\x00\x00\x12ftab\x00\x01\x00\x01\x05Serif'
         in_bytes = b'\x00\x00\x00\x50stsd\x00\x00\x00\x00\x00\x00\x00\x01\x00\x00\x00\x40tx3g\x00\x00\x00\x00\x00\x00\x00\x01' + tx3g_data

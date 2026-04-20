@@ -176,6 +176,18 @@ TrackHeaderBox = Struct(
     "height" / Default(Int32ub, 0),
 )
 
+EditListBox = Struct(
+    "type" / Const(b"elst"),
+    "version" / Default(Int8ub, 0),
+    "flags" / Default(Int24ub, 0),
+    "entries" / Default(PrefixedArray(Int32ub, Struct(
+        "segment_duration" / IfThenElse(this._.version == 1, Int64ub, Int32ub),
+        "media_time" / IfThenElse(this._.version == 1, Int64sb, Int32sb),
+        "media_rate_integer" / Default(Int16sb, 1),
+        "media_rate_fraction" / Default(Int16sb, 0),
+    )), [])
+)
+
 HDSSegmentBox = Struct(
     "type" / Const(b"abst"),
     "version" / Default(Int8ub, 0),
@@ -830,6 +842,8 @@ Box = PrefixedIncludingSize(Int32ub, Struct(
         b"mehd": MovieExtendsHeaderBox,
         b"trex": TrackExtendsBox,
         b"trak": ContainerBoxLazy,
+        b"edts": ContainerBoxLazy,
+        b"elst": EditListBox,
         b"mdia": ContainerBoxLazy,
         b"tkhd": TrackHeaderBox,
         b"mdat": MovieDataBox,
