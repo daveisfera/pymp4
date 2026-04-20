@@ -171,3 +171,51 @@ class BoxTests(unittest.TestCase):
             (entries=[Container(format=b'tx3g')(data_reference_index=1)(data=tx3g_data)])
             (end=len(in_bytes))
         )
+
+    def test_stsd_hvc1_parse(self):
+        in_bytes = bytes.fromhex(
+            '000000ff73747364' '00000000' '00000001'     # stsd size+type, ver+flags, entry count
+            '000000ef' '68766331' '000000000000' '0001'  # entry size, 'hvc1', padding, dri
+            '00000000000000000000000000000000'           # VisualSampleEntry pre_defined/reserved
+            '050002d0' '00480000' '00480000' '00000000'  # width=1280, height=720, resolutions, reserved
+            '0001'                                       # frame_count
+            '00000000000000000000000000000000'
+            '00000000000000000000000000000000'           # compressorname (32 bytes)
+            '0018' 'ffff'                                # depth, pre_defined
+            '00000085' '68766343'                        # hvcC size + type
+            '0101600000000000000000005af000fcfdf8f800001303a0'
+            '0001002340010c01ffff01600000030000030000030000030096bc0c0000030004000003007940a1'
+            '0001002d42010101600000030000030000030000030096a00280802d1636f924c8cbf9df21670080000003008000000f04a2'
+            '000100074401e076b02640'                     # end of hvcC raw bytes
+            '00000014' '62747274' '00000000' '01028000' '01027fc8'  # btrt box
+        )
+        parsed = Box.parse(in_bytes)
+        self.assertEqual(parsed.type, b"stsd")
+        self.assertEqual(parsed.end, 255)
+        self.assertEqual(len(parsed.entries), 1)
+
+        entry = parsed.entries[0]
+        self.assertEqual(entry.format, b"hvc1")
+        self.assertEqual(entry.data_reference_index, 1)
+        self.assertEqual(entry.width, 1280)
+        self.assertEqual(entry.height, 720)
+        self.assertEqual(entry.horizontal_resolution, 72)
+        self.assertEqual(entry.vertical_resolution, 72)
+        self.assertEqual(entry.frame_count, 1)
+        self.assertEqual(entry.depth, 24)
+        self.assertEqual(entry.color_table_id, -1)
+
+        hvcC = entry.avc_data
+        self.assertEqual(hvcC.type, b"hvcC")
+        self.assertEqual(hvcC.version, 1)
+        self.assertEqual(hvcC.general_profile, 1)
+        self.assertEqual(hvcC.general_level, 90)
+        self.assertEqual(hvcC.chroma_format, 1)
+        self.assertEqual(hvcC.num_temporal_layers, 2)
+        self.assertEqual(hvcC.nalu_length_size, 3)
+
+        self.assertEqual(len(entry.sample_info), 1)
+        btrt = entry.sample_info[0]
+        self.assertEqual(btrt.type, b"btrt")
+        self.assertEqual(btrt.maxBitrate, 16941056)
+        self.assertEqual(btrt.avgBirate, 16941000)

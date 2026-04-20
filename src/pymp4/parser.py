@@ -424,6 +424,8 @@ SampleEntryBox = PrefixedIncludingSize(Int32ub, Struct(
         b"enca": MP4ASampleEntryBox,
         b"avc1": AVC1SampleEntryBox,
         b"encv": AVC1SampleEntryBox,
+        b"hvc1": AVC1SampleEntryBox,
+        b"hev1": AVC1SampleEntryBox,
         b"wvtt": Struct("children" / LazyBound(lambda ctx: GreedyRange(Box)))
     }, Struct("data" / GreedyBytes)))
 ))
