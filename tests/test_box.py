@@ -161,6 +161,53 @@ class BoxTests(unittest.TestCase):
             (end=len(in_bytes))
         )
 
+    def test_stbl_esds_parse(self):
+        esds_content = bytes.fromhex(
+            '00000000'                          # version + flags
+            '03' '80808022'                     # ES_Descriptor tag=3, size=34
+            '0001' '00'                         # ES_ID=1, flags=0
+            '04' '80808014'                     # DecoderConfig tag=4, size=20
+            '40' '15'                           # object_type_indication, stream_type
+            '000000'                            # buffer_size_db=0
+            '0000442e' '0000442e'               # max_bitrate=17454, avg_bitrate=17454
+            '05' '80808002' '0634'              # DecoderSpecificInfo tag=5, size=2, DecConfig=1588
+            '06' '80808001' '02'                # SLConfig tag=6, size=1, predefined=2
+        )
+        esds_box = (8 + len(esds_content)).to_bytes(4, 'big') + b'esds' + esds_content
+        stbl_box = (8 + len(esds_box)).to_bytes(4, 'big') + b'stbl' + esds_box
+
+        parsed = Box.parse(stbl_box)
+        self.assertEqual(parsed.type, b"stbl")
+        self.assertEqual(len(parsed.children), 1)
+
+        esds = parsed.children[0]
+        self.assertEqual(esds.type, b"esds")
+        self.assertEqual(esds.end - esds.offset, 51)
+        self.assertEqual(esds.version, 0)
+        self.assertEqual(esds.flags, 0)
+
+        es = esds.es_descriptor
+        self.assertEqual(es.tag, 0x03)
+        self.assertEqual(es.size, 34)
+        self.assertEqual(es.es_id, 1)
+
+        dc = es.decoder_config
+        self.assertEqual(dc.tag, 0x04)
+        self.assertEqual(dc.size, 20)
+        self.assertEqual(dc.buffer_size_db, 0)
+        self.assertEqual(dc.max_bitrate, 17454)
+        self.assertEqual(dc.avg_bitrate, 17454)
+
+        dsi = dc.decoder_specific_info
+        self.assertEqual(dsi.tag, 0x05)
+        self.assertEqual(dsi.size, 2)
+        self.assertEqual(dsi.data, bytes.fromhex('0634'))  # 1588
+
+        sl = es.sl_config
+        self.assertEqual(sl.tag, 0x06)
+        self.assertEqual(sl.size, 1)
+        self.assertEqual(sl.predefined, 2)
+
     def test_udta_parse(self):
         meta_bytes = bytes.fromhex(
             '000000596d657461' '00000000'                     # meta size=89, ver+flags

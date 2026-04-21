@@ -808,6 +808,59 @@ WebVTTSourceLabelBox = Struct(
     "label" / GreedyString("utf8")
 )
 
+class DescriptorSize(Adapter):
+    """MPEG-4 descriptor length field, 4-byte long form (MSB continuation bits)."""
+    def _decode(self, obj, context):
+        return ((obj[0] & 0x7F) << 21) | ((obj[1] & 0x7F) << 14) | ((obj[2] & 0x7F) << 7) | (obj[3] & 0x7F)
+
+    def _encode(self, obj, context):
+        return bytes([
+            0x80 | ((obj >> 21) & 0x7F),
+            0x80 | ((obj >> 14) & 0x7F),
+            0x80 | ((obj >> 7) & 0x7F),
+            obj & 0x7F,
+        ])
+
+
+DecoderSpecificInfoDescriptor = Struct(
+    "tag" / Const(Int8ub, 0x05),
+    "size" / DescriptorSize(Bytes(4)),
+    "data" / Bytes(this.size),
+)
+
+DecoderConfigDescriptor = Struct(
+    "tag" / Const(Int8ub, 0x04),
+    "size" / DescriptorSize(Bytes(4)),
+    "object_type_indication" / Int8ub,
+    "stream_type" / Int8ub,
+    "buffer_size_db" / Int24ub,
+    "max_bitrate" / Int32ub,
+    "avg_bitrate" / Int32ub,
+    "decoder_specific_info" / DecoderSpecificInfoDescriptor,
+)
+
+SLConfigDescriptor = Struct(
+    "tag" / Const(Int8ub, 0x06),
+    "size" / DescriptorSize(Bytes(4)),
+    "predefined" / Int8ub,
+)
+
+ESDescriptor = Struct(
+    "tag" / Const(Int8ub, 0x03),
+    "size" / DescriptorSize(Bytes(4)),
+    "es_id" / Int16ub,
+    "flags" / Int8ub,
+    "decoder_config" / DecoderConfigDescriptor,
+    "sl_config" / SLConfigDescriptor,
+)
+
+ESDSBox = Struct(
+    "type" / Const(b"esds"),
+    "version" / Default(Int8ub, 0),
+    "flags" / Default(Int24ub, 0),
+    "es_descriptor" / ESDescriptor,
+)
+
 # User Data (udta) metadata boxes
 
 MetaBox = Struct(
@@ -899,6 +952,7 @@ Box = PrefixedIncludingSize(Int32ub, Struct(
         b"saiz": SampleAuxiliaryInformationSizesBox,
         b"saio": SampleAuxiliaryInformationOffsetsBox,
         b"btrt": BitRateBox,
+        b"esds": ESDSBox,
         # dash
         b"tenc": TrackEncryptionBox,
         b"pssh": ProtectionSystemHeaderBox,
