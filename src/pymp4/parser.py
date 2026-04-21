@@ -808,6 +808,30 @@ WebVTTSourceLabelBox = Struct(
     "label" / GreedyString("utf8")
 )
 
+# User Data (udta) metadata boxes
+
+MetaBox = Struct(
+    "type" / Const(b"meta"),
+    "version" / Default(Int8ub, 0),
+    "flags" / Default(Int24ub, 0),
+    "children" / LazyBound(lambda _: GreedyRange(Box)),
+)
+
+ItunesDataBox = Struct(
+    "type" / Const(b"data"),
+    "type_indicator" / Default(Int32ub, 1),
+    "locale" / Default(Int32ub, 0),
+    "value" / GreedyBytes,
+)
+
+ItunesItemListBox = Struct(
+    "type" / Const(b"ilst"),
+    "entries" / GreedyRange(PrefixedIncludingSize(Int32ub, Struct(
+        "type" / String(4, padchar=b" ", paddir="right"),
+        "children" / LazyBound(lambda _: GreedyRange(Box)),
+    ))),
+)
+
 ContainerBoxLazy = LazyBound(lambda ctx: ContainerBox)
 
 
@@ -846,6 +870,10 @@ Box = PrefixedIncludingSize(Int32ub, Struct(
         b"trak": ContainerBoxLazy,
         b"edts": ContainerBoxLazy,
         b"elst": EditListBox,
+        b"udta": ContainerBoxLazy,
+        b"meta": MetaBox,
+        b"ilst": ItunesItemListBox,
+        b"data": ItunesDataBox,
         b"mdia": ContainerBoxLazy,
         b"tkhd": TrackHeaderBox,
         b"mdat": MovieDataBox,

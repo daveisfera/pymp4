@@ -161,6 +161,44 @@ class BoxTests(unittest.TestCase):
             (end=len(in_bytes))
         )
 
+    def test_udta_parse(self):
+        meta_bytes = bytes.fromhex(
+            '000000596d657461' '00000000'                     # meta size=89, ver+flags
+            '0000002168646c72' '00000000'                     # hdlr size=33, ver+flags
+            '00000000' '6d646972' '6170706c' '0000000000000000' '00'  # pre_def, 'mdir', 'appl'+reserved, name=""
+            '0000002c696c7374'                                # ilst size=44
+            '00000024a9746f6f'                                # '©too' size=36
+            '0000001c64617461'                                # data size=28
+            '00000001' '00000000'                             # type_indicator=UTF-8, locale=0
+            '4c61766636322e332e313030'                        # "Lavf62.3.100"
+        )
+        in_bytes = (8 + len(meta_bytes)).to_bytes(4, 'big') + b'udta' + meta_bytes
+
+        parsed = Box.parse(in_bytes)
+        self.assertEqual(parsed.type, b"udta")
+        self.assertEqual(parsed.end, 97)
+
+        meta = parsed.children[0]
+        self.assertEqual(meta.type, b"meta")
+        self.assertEqual(meta.version, 0)
+
+        hdlr, ilst = meta.children
+        self.assertEqual(hdlr.type, b"hdlr")
+        self.assertEqual(hdlr.handler_type, b"mdir")
+
+        self.assertEqual(ilst.type, b"ilst")
+        self.assertEqual(len(ilst.entries), 1)
+
+        too = ilst.entries[0]
+        self.assertEqual(too.type, b"\xa9too")
+        self.assertEqual(len(too.children), 1)
+
+        data = too.children[0]
+        self.assertEqual(data.type, b"data")
+        self.assertEqual(data.type_indicator, 1)
+        self.assertEqual(data.locale, 0)
+        self.assertEqual(data.value, b"Lavf62.3.100")
+
     def test_stsd_parse(self):
         tx3g_data = b'\x00\x00\x00\x00\x01\xFF\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x01\x00\x12\xFF\xFF\xFF\xFF\x00\x00\x00\x12ftab\x00\x01\x00\x01\x05Serif'
         in_bytes = b'\x00\x00\x00\x50stsd\x00\x00\x00\x00\x00\x00\x00\x01\x00\x00\x00\x40tx3g\x00\x00\x00\x00\x00\x00\x00\x01' + tx3g_data
